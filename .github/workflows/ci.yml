@@ -35,15 +35,18 @@ jobs:
           path: dynexus-forge
       - uses: oven-sh/setup-bun@v2
       - name: Install Aptos CLI
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL -o /tmp/aptos.zip "https://github.com/aptos-labs/aptos-core/releases/download/aptos-cli-v${APTOS_CLI_VERSION}/aptos-cli-${APTOS_CLI_VERSION}-Ubuntu-24.04-x86_64.zip"
           sudo unzip -o /tmp/aptos.zip -d /usr/local/bin
           aptos --version
           # movefmt version defaults to the one tested with this CLI release
-          # unauthenticated GitHub API calls hit 403 rate limits; retry on transient failures
-          for i in 1 2 3; do aptos update movefmt && break || { [ "$i" = 3 ] && exit 1; sleep $((i * 10)); }; done
+          # `aptos update movefmt` hits unauthenticated GitHub API rate limits (403); download the release asset directly
+          MOVEFMT_VERSION=1.5.3
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/movefmt "https://github.com/aptos-labs/movefmt/releases/download/v${MOVEFMT_VERSION}/movefmt-v${MOVEFMT_VERSION}-x86_64-unknown-linux-gnu"
+          chmod +x /tmp/movefmt
+          sudo install /tmp/movefmt /usr/local/bin/movefmt
+          mkdir -p "$HOME/.aptoscli/bin" && install /tmp/movefmt "$HOME/.aptoscli/bin/movefmt"
+          movefmt --version
       - run: bun install --frozen-lockfile
       - name: Lint commit messages
         if: github.event_name == 'pull_request'

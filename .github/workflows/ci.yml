@@ -35,12 +35,15 @@ jobs:
           path: dynexus-forge
       - uses: oven-sh/setup-bun@v2
       - name: Install Aptos CLI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL -o /tmp/aptos.zip "https://github.com/aptos-labs/aptos-core/releases/download/aptos-cli-v${APTOS_CLI_VERSION}/aptos-cli-${APTOS_CLI_VERSION}-Ubuntu-24.04-x86_64.zip"
           sudo unzip -o /tmp/aptos.zip -d /usr/local/bin
           aptos --version
           # movefmt version defaults to the one tested with this CLI release
-          aptos update movefmt
+          # unauthenticated GitHub API calls hit 403 rate limits; retry on transient failures
+          for i in 1 2 3; do aptos update movefmt && break || { [ "$i" = 3 ] && exit 1; sleep $((i * 10)); }; done
       - run: bun install --frozen-lockfile
       - name: Lint commit messages
         if: github.event_name == 'pull_request'
